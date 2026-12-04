@@ -3,6 +3,25 @@
 ## Overview
 This doc is designed for managing a Docker-based project with the ID `qgis-hub`. It includes various commands for building, running, and maintaining both production and development environments. Below is a detailed description of each command available in the Makefile.
 
+## Docker or Nix?
+
+The Docker commands below are fully supported. A Nix flake now also runs the development stack without Docker, PostgreSQL and PostGIS included. The [Nix section](../CONTRIBUTING.md#nix) in CONTRIBUTING.md explains it.
+
+The Nix column assumes you are inside `nix develop`, where `dev-help` lists every command.
+
+| Docker | Nix |
+|---|---|
+| `make build-dev` | Not needed. `nix develop` builds the environment. |
+| `make devweb` and `make devweb-runserver` | `dev` starts the database, webpack and the server together. |
+| `make kill` | Ctrl-C in `dev` stops everything. |
+| `make migrate` | `manage migrate`. `dev` also runs it on every start. |
+| `make update-migrations` | `manage makemigrations` |
+| `make dbseed` | `db-reset`, which also recreates the schema. |
+| `make dbrestore` | `db-restore`, for the `gis` database only. Metabase is not part of the Nix stack. |
+| `make logs` | Not needed. `dev` shows every process in the foreground. |
+
+The production commands have no Nix equivalent here. The flake builds the application closure, and the QGIS infrastructure decides how to run it.
+
 ## Commands
 
 ### Production Commands

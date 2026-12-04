@@ -38,6 +38,8 @@ If you follow the QGIS discussion lists, QEP's etc. you will see that the use of
 
 ## 🏃Before you start
 
+You can develop with Docker or with Nix. The [Nix section](#nix) explains the flake, which runs the development stack without Docker. The rest of this page uses Docker, which also runs production today.
+
 This project requires [Docker](https://www.docker.com/) and [Docker Compose](https://docs.docker.com/compose/) to run the development and production environments.
 Please ensure both are installed on your system before proceeding.
 
@@ -86,6 +88,29 @@ $ cp settings_local.py.templ settings_local.py
 - Edit settings_local.py file and set your environment variables
 
 **IMPORTANT NOTE**: As we are migrating to a declarative based infrastructure, it is preferable to use the `settings_local.py` file for all new Django variables. This file is ignored when commiting so please make sure you define your new variables with an example value (**NOT THE REAL ONE FOR SECRETS AND PASSWORDS**) inside the `settings_local.py.templ` file.
+
+### Where each setting comes from
+
+The settings read their configuration from two places. The environment holds whatever changes between a laptop, Docker and production. `settings_local.py` holds secrets and anything that has no environment variable. It loads last, so a value you set there wins.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DEBUG` | `True` | Accepts `true`, `1` or `yes` in any case. Turn it off on any public server. |
+| `DOMAIN_NAME` | unset | Public hostnames, comma separated. It fills `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. While it is unset, the site answers any host. |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | `qgishub`, `qgishub`, empty, `/var/run/postgresql`, `5432` | The database connection. The `DATABASE_*` names from `.env` still work. |
+| `MEDIA_ROOT` | `/home/web/media/` | Where uploads are kept. |
+| `STATIC_ROOT` | `/home/web/static/` | Where `collectstatic` writes. |
+| `WHOOSH_INDEX_PATH` | `qgis-app/whoosh_index` | Where the search index lives. |
+| `GDAL_LIBRARY_PATH`, `GEOS_LIBRARY_PATH` | unset | Explicit paths to libgdal and libgeos. Leave them unset unless Django cannot find the libraries. |
+| `DJANGO_LOCAL_SETTINGS` | `settings_local.py` | The local settings file. A bare name means the file next to `settings_docker.py`. An absolute path can point anywhere. |
+
+The settings also read the e-mail, Sentry, Metabase and LDAP variables. `.env.template` lists them with example values.
+
+When the database host starts with `/`, PostgreSQL reads it as the directory of a unix socket. That suits a local PostgreSQL. docker-compose passes its own host name instead.
+
+Rebuilding the search index deletes the `WHOOSH_INDEX_PATH` directory and creates it again. Point it at a subdirectory of a volume, never at the mountpoint itself, or the rebuild fails.
+
+The `SECRET_KEY` in `settings.py` is in the repository, so it is public. Set your own in `settings_local.py` on every server people can reach. The committed value is named `INSECURE_DEFAULT_SECRET_KEY`, so a deployment can check that it was replaced.
 
 ### Spin up the development environment
 
@@ -139,13 +164,61 @@ For more information about make commands, please see the full docs [here](./dock
 
 ### Nix
 
-Run the following command on this project root folder:
+The flake gives you the whole development stack without Docker. It brings Python, Node and a PostgreSQL with PostGIS that keeps its data inside your checkout. You need [Nix](https://nixos.org/) 2.27 or newer with flakes turned on, because the flake reads the theme submodule.
 
-```sh
-nix-shell
-./vscode.sh
+#### Start the site
+
+1. Start the database, webpack and the site with `nix run .#dev`.
+2. In a second terminal, enter the development shell with `nix develop`. If you use direnv, `cd` into the checkout and run `direnv allow` once instead.
+3. The first time, load the fixtures with `db-reset`.
+4. Open http://localhost:8000/ in your browser.
+
+#### Commands in the development shell
+
+| Command | What it does |
+|---|---|
+| `dev` | Starts the database, webpack and the site on port 8000. Ctrl-C stops them all. |
+| `manage` | Runs a Django management command, for example `manage createsuperuser`. |
+| `tests` | Runs the Django test suite, or the test labels you pass. |
+| `db-reset` | Drops and recreates the database, migrates it and loads the fixtures. |
+| `db-restore` | Replaces the database with a `pg_dump` archive. |
+| `runserver` | Runs only the Django development server. |
+| `webpack-watch` | Runs only the webpack watcher. |
+| `dev-help` | Lists these commands again. |
+
+Everything the stack writes lives in `.state/`: the database, uploads and the search index. Delete that folder to start again from nothing.
+
+#### Configuration
+
+The stack needs no configuration. The shell exports the database socket and the paths, and `settings_nix.py` builds on `settings_docker.py`. To change something, create `qgis-app/settings_local.py` from the template as described above. It still applies last.
+
+To work against a copy of the live site, set these two values in `settings_local.py`:
+
+```python
+MEDIA_ROOT = '/home/you/data/hub.qgis.org/media'
+QGISHUB_BACKUP_DIR = '/home/you/data/hub.qgis.org/backups'
 ```
-TODO: Install all dependecies when running nix-shell.
+
+`db-restore` then picks up `latest-gis.dmp` from that folder, and the uploads the restored rows point to resolve against the same media.
+
+#### Checks and formatting
+
+`nix flake check` runs the Django test suite against PostGIS inside the build sandbox. It also builds the package and the bundles. On Linux, it boots a NixOS virtual machine that runs the package under systemd. CI runs the same command.
+
+`nix fmt` formats the Nix and shell files.
+
+#### Deployment
+
+`nix build` produces the application closure. The flake exports no NixOS module, because the QGIS infrastructure's `qgis.djangoApp` module already manages PostgreSQL, nginx and certificates.
+
+| Program | Purpose |
+|---|---|
+| `qgis-hub-manage` | The `manage.py` wrapper, for `migrate` and `collectstatic`. |
+| `qgis-hub-uwsgi` | uWSGI with the Python 3 plugin, which nginx reaches over the uwsgi protocol. |
+
+The package also publishes its program names, the WSGI module, the settings module and a base `uwsgi.ini`, so a host configuration can read them instead of repeating them. A deployment sets the variables from [Where each setting comes from](#where-each-setting-comes-from) and keeps its secrets in the file `DJANGO_LOCAL_SETTINGS` points to.
+
+Two features still write next to the code, which is read-only inside the closure. The contributor statistics clone repositories into `qgis-app/qgis_repos`, and `get_sustaining_members` writes into `qgis-app/templates`. Each needs its own path setting before it can run there.
 
 
 ### Setup git-hooks and local linting

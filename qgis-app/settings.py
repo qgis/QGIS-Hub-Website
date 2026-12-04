@@ -57,8 +57,9 @@ STATICFILES_FINDERS = [
 ]
 
 
-# Make this unique, and don't share it with anybody.
-SECRET_KEY = "y2vu=4qarl)p=g_blq_c4afk!p6u_cor1gy1k@05ro=+tf7+)g"
+# Committed, so public. Set SECRET_KEY in settings_local.py anywhere reachable.
+INSECURE_DEFAULT_SECRET_KEY = "y2vu=4qarl)p=g_blq_c4afk!p6u_cor1gy1k@05ro=+tf7+)g"
+SECRET_KEY = INSECURE_DEFAULT_SECRET_KEY
 
 # List of callables that know how to import templates from various sources.
 TEMPLATE_LOADERS = (
@@ -164,7 +165,7 @@ MIGRATION_MODULES = {"preferences": "wavefronts.preferences_migrations"}
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": ["templates"],
+        "DIRS": [os.path.join(SITE_ROOT, "templates")],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": (
@@ -196,10 +197,13 @@ LOGIN_REDIRECT_URL = "/"
 HAYSTACK_CONNECTIONS = {"default": "whoosh"}
 HAYSTACK_WHOOSH_PATH = SITE_ROOT + "/search-index"
 
+# rebuild_index deletes and recreates this directory, so never point it at a mountpoint.
 HAYSTACK_CONNECTIONS = {
     "default": {
         "ENGINE": "haystack.backends.whoosh_backend.WhooshEngine",
-        "PATH": os.path.join(os.path.dirname(__file__), "whoosh_index"),
+        "PATH": os.environ.get(
+            "WHOOSH_INDEX_PATH", os.path.join(os.path.dirname(__file__), "whoosh_index")
+        ),
     },
 }
 
@@ -305,6 +309,22 @@ USER_MAP = {
 # When run behind a proxy
 USE_X_FORWARDED_HOST = True
 
+# Logging
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": os.environ.get("LOG_LEVEL", "WARNING")},
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO"),
+            "propagate": False,
+        },
+    },
+}
+
+EMAIL_TIMEOUT = 10
 
 # auth overrids
 from settings_auth import *

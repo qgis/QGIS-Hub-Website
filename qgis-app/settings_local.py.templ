@@ -1,3 +1,11 @@
+# settings.py ships a public key. Set your own on every server people can reach.
+# Generate one with: openssl rand -base64 48
+# SECRET_KEY = 'change-me'
+
+# Nix only: work against a copy of the live site. db-restore reads the dump here.
+# MEDIA_ROOT = '/home/you/data/hub.qgis.org/media'
+# QGISHUB_BACKUP_DIR = '/home/you/data/hub.qgis.org/backups'
+
 # Host for sending e-mail.
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.resend.com'
@@ -47,4 +55,3 @@ SOCIALACCOUNT_PROVIDERS = {
         }
     },
 }
-

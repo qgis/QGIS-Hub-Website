@@ -147,9 +147,9 @@ For a detailed view, click on the image below or see the full-size diagram in [e
 ![-----------------------------------------------------](./img/green-gradient.png)
 
 
-## 🧊 Using the Nix Shell
+## 🧊 Using Nix
 
-Please refer to the [Nix section](./CONTRIBUTING.md#nix) in [CONTRIBUTING.md](./CONTRIBUTING.md).
+The Nix flake runs the whole development stack without Docker, PostgreSQL and PostGIS included. Start it with `nix run .#dev`, then read the [Nix section](./CONTRIBUTING.md#nix) in [CONTRIBUTING.md](./CONTRIBUTING.md) for the commands it gives you.
 
 ![-----------------------------------------------------](./img/green-gradient.png)
 

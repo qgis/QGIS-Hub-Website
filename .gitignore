@@ -71,3 +71,9 @@ qgis-app/templates/flatpages/sustaining_members.html
 
 # Contributors
 qgis_repos
+
+# Nix: development state, the build result symlink and direnv's cache
+.state/
+result
+result-*
+.direnv
