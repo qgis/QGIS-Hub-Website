@@ -3,6 +3,7 @@ import xml.etree.ElementTree as ET
 
 from django import template
 from django.conf import settings
+from django.db.models.fields.files import FieldFile
 from PIL import Image, UnidentifiedImageError
 
 register = template.Library()
@@ -34,6 +35,16 @@ def plugin_title(context):
 @register.filter
 def file_extension(value):
     return value.split(".")[-1].lower()
+
+
+@register.filter
+def file_exists(field_file: FieldFile | None) -> bool:
+    """Tell whether a file field names a file that is really in storage.
+
+    ``field_file.file`` opens the file and raises when it is missing,
+    which a template cannot catch.
+    """
+    return bool(field_file) and field_file.storage.exists(field_file.name)
 
 
 @register.filter

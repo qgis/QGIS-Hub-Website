@@ -9,7 +9,7 @@ is-half-desktop
 is-one-quarter-widescreen
 is-one-third-fullhd"
 {% if resource_name == 'Map' or resource_name == 'Screenshot' %}
-{% if object.file and object.file.file %}
+{% if object.file|file_exists %}
 data-resource-id="{{ object.id }}"
 data-resource-name="{{ object.name }}"
 data-resource-creator="{{ object.get_creator_name }}"
@@ -33,7 +33,7 @@ data-resource-type="{{ resource_name }}"
         "
         >
 
-        <div 
+        <div
             class="card-image"
             style="cursor: pointer;"
             onclick="if (this.closest('[data-resource-id]')) { event.preventDefault(); event.stopPropagation(); const id = this.closest('[data-resource-id]').getAttribute('data-resource-id'); if (window.openPreview) window.openPreview(id); }"
@@ -44,7 +44,7 @@ data-resource-type="{{ resource_name }}"
                         <img alt="{% trans "Style icon" %}" src="{{ im.url }}" />
                     {% endthumbnail %}
                 {% elif resource_name == 'Map' or resource_name == 'Screenshot' %}
-                    {% if object.file.file %}
+                    {% if object.file|file_exists %}
                         {% with image_extension=object.file.file.name|file_extension %}
                         {% if image_extension == 'svg' or image_extension == 'gif' %}
                             <img alt="{% trans "Image thumbnail" %}" src="{{ object.file.url }}" style="max-width:420px; max-height:420px;" />

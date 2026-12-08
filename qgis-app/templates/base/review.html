@@ -51,7 +51,7 @@
           {% endif %}
         {% endwith %}
         {% elif resource_name == 'Map' or resource_name == 'Screenshot' %}
-            {% if object.file.file %}
+            {% if object.file|file_exists %}
                 {% with image_extension=object.file.file.name|file_extension %}
                 {% if image_extension == 'svg' or image_extension == 'gif' %}
                   <img alt="{% trans "Image thumbnail" %}" src="{{ object.file.url }}" style="max-width:1000px; max-height:500px;" />
@@ -88,7 +88,7 @@
         </button>
       {% endif %}
       {% if user == object_detail.creator or user.is_staff or is_style_manager %}
-        {% if object_detail.file and object_detail.file.file %}
+        {% if object_detail.file|file_exists %}
           <a class="button is-success" href="{% url url_download object_detail.id %}">
             <span class="icon">
               <i class="fas fa-download"></i>

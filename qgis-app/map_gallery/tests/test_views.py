@@ -35,14 +35,18 @@ class SetUpTest:
         self.creator.set_password("password")
         self.creator.save()
         # Style manager
-        self.style_manager = User.objects.create(username="style_manager", email="style_manager@email.com")
+        self.style_manager = User.objects.create(
+            username="style_manager", email="style_manager@email.com"
+        )
         self.style_manager.set_password("password")
         self.style_manager.save()
         self.group = Group.objects.create(name="Style Managers")
         self.group.user_set.add(self.style_manager)
 
         # Map Publisher
-        self.map_publisher = User.objects.create(username="map_publisher", email="map_publisher@email.com")
+        self.map_publisher = User.objects.create(
+            username="map_publisher", email="map_publisher@email.com"
+        )
         self.map_publisher.set_password("password")
         self.map_publisher.save()
         self.group = Group.objects.create(name="Map Publishers")
@@ -67,7 +71,7 @@ class TestFormValidation(SetUpTest, TestCase):
             "description": "Test upload with valid data",
             "guidelines_acknowledged": True,
         }
-        file_data = { "file": uploaded_map}
+        file_data = {"file": uploaded_map}
         form = UploadForm(data, file_data)
         self.assertTrue(form.is_valid())
 
@@ -80,10 +84,17 @@ class TestFormValidation(SetUpTest, TestCase):
             "description": "Test upload invalid map file extension",
             "guidelines_acknowledged": True,
         }
-        file_data = { "file": uploaded_map}
+        file_data = {"file": uploaded_map}
         form = UploadForm(data, file_data)
         self.assertFalse(form.is_valid())
-        self.assertEqual(form.errors, {"file": ["Upload a valid image. The file you uploaded was either not an image or a corrupted image."]})
+        self.assertEqual(
+            form.errors,
+            {
+                "file": [
+                    "Upload a valid image. The file you uploaded was either not an image or a corrupted image."
+                ]
+            },
+        )
 
 
 @override_settings(MEDIA_ROOT="map_gallery/tests/mapfiles/")
@@ -105,7 +116,9 @@ class TestEmailNotification(SetUpTest, TestCase):
         map = Map.objects.first()
         resource_notify(map, resource_type="Map")
         Review.objects.create(
-            reviewer=self.style_manager, resource=map, comment="Rejected for testing purpose"
+            reviewer=self.style_manager,
+            resource=map,
+            comment="Rejected for testing purpose",
         )
         map.require_action = True
         map.save()
@@ -140,7 +153,7 @@ class TestUploadMap(SetUpTest, TestCase):
             "description": "Test upload an acceptable map size",
             "guidelines_acknowledged": True,
             "file": uploaded_map,
-            "tags": "map,project,test"
+            "tags": "map,project,test",
         }
         response = self.client.post(url, data, follow=True)
         # should send email notify
@@ -152,12 +165,12 @@ class TestUploadMap(SetUpTest, TestCase):
         self.assertEqual(map.name, "Homepage Map")
         # Check the tags
         self.assertEqual(
-            map.tags.filter(
-                name__in=['map', 'project', 'test']).count(),
-            3)
+            map.tags.filter(name__in=["map", "project", "test"]).count(), 3
+        )
         url = reverse("map_detail", kwargs={"pk": map.id})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
 class TestUpdateMap(SetUpTest, TestCase):
@@ -184,7 +197,7 @@ class TestUpdateMap(SetUpTest, TestCase):
             "description": "Test update map",
             "guidelines_acknowledged": True,
             "file": uploaded_map,
-            "tags": "map,project,test"
+            "tags": "map,project,test",
         }
         response = self.client.post(url, data, follow=True)
         # should send email notify
@@ -193,12 +206,12 @@ class TestUpdateMap(SetUpTest, TestCase):
         self.assertEqual(map.name, "Updated Map")
         # Check the tags
         self.assertEqual(
-            map.tags.filter(
-                name__in=['map', 'project', 'test']).count(),
-            3)
+            map.tags.filter(name__in=["map", "project", "test"]).count(), 3
+        )
         url = reverse("map_detail", kwargs={"pk": map.id})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+
 
 @override_settings(MEDIA_ROOT="map_gallery/tests/mapfiles/")
 class TestReviewMap(SetUpTest, TestCase):
@@ -258,6 +271,7 @@ class TestReviewMap(SetUpTest, TestCase):
         self.assertContains(response, "1 record found.")
         self.assertContains(response, "Homepage Map")
 
+
 @override_settings(MEDIA_ROOT="map_gallery/tests/mapfiles/")
 class TestTogglePublishMap(SetUpTest, TestCase):
     fixtures = ["fixtures/simplemenu.json"]
@@ -278,7 +292,9 @@ class TestTogglePublishMap(SetUpTest, TestCase):
         self.assertTrue(login)
         url = reverse("map_toggle_publish", kwargs={"pk": self.map_object.id})
         response = self.client.post(url, follow=True)
-        self.assertRedirects(response, reverse("map_detail", kwargs={"pk": self.map_object.id}))
+        self.assertRedirects(
+            response, reverse("map_detail", kwargs={"pk": self.map_object.id})
+        )
         self.map_object.refresh_from_db()
         self.assertTrue(self.map_object.is_publishable)
         self.client.logout()
@@ -286,7 +302,9 @@ class TestTogglePublishMap(SetUpTest, TestCase):
         # Toggle back to unpublish
         self.client.login(username="map_publisher", password="password")
         response = self.client.post(url, follow=True)
-        self.assertRedirects(response, reverse("map_detail", kwargs={"pk": self.map_object.id}))
+        self.assertRedirects(
+            response, reverse("map_detail", kwargs={"pk": self.map_object.id})
+        )
         self.map_object.refresh_from_db()
         self.assertFalse(self.map_object.is_publishable)
 
@@ -319,3 +337,47 @@ class TestUpdateMapWithoutNewFile(UpdateWithoutNewFileTestMixin, SetUpTest, Test
             description="A Map for testing purpose",
             file=SimpleUploadedFile("main-create.webp", self.file_content.read()),
         )
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class TestMapWithMissingFile(SetUpTest, TestCase):
+    """Pages still render when a map's image is gone from storage."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.client.login(username="style_manager", password="password")
+        self.unapproved_map = Map.objects.create(
+            creator=self.creator,
+            name="Unapproved map without file",
+            description="Its image was never stored.",
+            file="maps/2026/missing-unapproved.png",
+        )
+        self.approved_map = Map.objects.create(
+            creator=self.creator,
+            name="Approved map without file",
+            description="Its image was never stored.",
+            file="maps/2026/missing-approved.png",
+            approved=True,
+        )
+
+    def test_unapproved_list_renders(self) -> None:
+        response = self.client.get(reverse("map_unapproved"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Unapproved map without file")
+
+    def test_approved_list_renders(self) -> None:
+        response = self.client.get(reverse("map_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Approved map without file")
+
+    def test_review_page_renders(self) -> None:
+        url = reverse("map_detail", kwargs={"pk": self.unapproved_map.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "base/review.html")
+
+    def test_detail_page_renders(self) -> None:
+        url = reverse("map_detail", kwargs={"pk": self.approved_map.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "base/detail.html")
